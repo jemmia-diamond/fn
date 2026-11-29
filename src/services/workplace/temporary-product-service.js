@@ -106,6 +106,10 @@ export default class TemporaryProductService {
       title: "Sản Phẩm Tạm",
       vendor: "Jemmia",
       product_type: "virtual",
+      // Haravan's default visibility changed to published/global; keep temp
+      // products (customer name + phone in variant titles) off the storefront.
+      published: false,
+      published_scope: "pos",
       options: [{ name: "Tiêu đề" }]
     });
     const productId = result?.product?.id;
