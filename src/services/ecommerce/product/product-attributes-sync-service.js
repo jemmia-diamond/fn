@@ -83,7 +83,7 @@ export default class ProductAttributesSyncService {
       });
       const batch = res.list || [];
       list.push(...batch);
-      if (batch.length < limit) break;
+      if (res.pageInfo?.isLastPage || batch.length < limit) break;
       page++;
     }
     return list;

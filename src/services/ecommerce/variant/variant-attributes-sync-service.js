@@ -247,7 +247,7 @@ export default class VariantAttributesSyncService {
       });
       const batch = res.list || [];
       list.push(...batch);
-      if (batch.length < limit) break;
+      if (res.pageInfo?.isLastPage || batch.length < limit) break;
       page++;
     }
     return list;
@@ -265,7 +265,7 @@ export default class VariantAttributesSyncService {
       });
       const batch = res.list || [];
       list.push(...batch);
-      if (batch.length < limit) break;
+      if (res.pageInfo?.isLastPage || batch.length < limit) break;
       page++;
     }
     return list;
@@ -283,7 +283,7 @@ export default class VariantAttributesSyncService {
       });
       const batch = res.list || [];
       list.push(...batch);
-      if (batch.length < limit) break;
+      if (res.pageInfo?.isLastPage || batch.length < limit) break;
       page++;
     }
     return list;
