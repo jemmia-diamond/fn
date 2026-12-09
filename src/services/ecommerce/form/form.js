@@ -44,7 +44,11 @@ export default class FormService {
       where: {
         AND: [
           { raw_data: { path: ["promotion_id"], equals: promotionId } },
-          { OR: phoneFormats.map((value) => ({ raw_data: { path: ["phone"], equals: value } })) }
+          { OR: phoneFormats.map((value) => ({ raw_data: { path: ["phone"], equals: value } })) },
+          // Hyperdrive caches identical read queries (~60s), which let a repeat submission see the
+          // cached "no lead yet" result. A per-request parameter that matches every row (ids are
+          // positive; value kept inside int4) makes each lookup unique, so it always reads the table.
+          { id: { not: -1 - (Date.now() % 2000000000) } }
         ]
       },
       select: { id: true }
