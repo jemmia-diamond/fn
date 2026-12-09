@@ -131,8 +131,6 @@ export default class VariantCreatorService {
         `No barcode prefix configured for product type: ${productType}`
       );
     }
-    const barcode = await generateBarcode(nocoClient, barcodePrefix);
-
     let variantTitle = title;
     if (!variantTitle) {
       throw new Error("Title is empty");
@@ -144,7 +142,6 @@ export default class VariantCreatorService {
 
     const variantData = {
       sku,
-      barcode,
       option1: variantTitle,
       price: price != null ? Number(price) : 0,
       inventory_policy: "deny",
@@ -156,40 +153,88 @@ export default class VariantCreatorService {
     const haravanProduct =
       await haravanApi.product.getProduct(haravanProductId);
     const haravanVariants = haravanProduct?.product?.variants || [];
-    const defaultVariant = haravanVariants.find(
-      (v) => v.title === "Default Title"
-    );
 
-    let haravanVariantId;
-    if (defaultVariant) {
-      haravanVariantId = defaultVariant.id;
-      await haravanApi.productVariant.updateVariant(
-        haravanVariantId,
-        variantData
-      );
-    } else {
-      const createdVariant = await haravanApi.productVariant.createVariant(
+    const targetVariant =
+      haravanVariants.find((v) => v.sku === sku) ||
+      haravanVariants.find((v) => v.option1 === variantTitle) ||
+      haravanVariants.find((v) => v.title === "Default Title");
+
+    if (targetVariant) {
+      const owner = await nocoClient.listRecords(tableId, {
+        where: `(haravan_variant_id,eq,${targetVariant.id})~and(id,neq,${recordId})`,
+        fields: "id",
+        limit: 1
+      });
+      if (owner.list?.length) {
+        throw new Error(
+          "Haravan variant with the same SKU/title is already linked to another NocoDB variant"
+        );
+      }
+    }
+
+    let haravanVariantId = targetVariant?.id;
+    for (let attempt = 1; ; attempt++) {
+      const barcode = await generateBarcode(nocoClient, barcodePrefix);
+      haravanVariantId = await pushVariant(
+        haravanApi,
         haravanProductId,
-        variantData
+        haravanVariantId,
+        { ...variantData, barcode }
       );
-      haravanVariantId = createdVariant?.variant?.id;
+
+      try {
+        await nocoClient.updateRecords(tableId, {
+          id: recordId,
+          barcode,
+          haravan_product_id: Number(haravanProductId),
+          haravan_variant_id: Number(haravanVariantId),
+          sku,
+          note: "tạo thành công"
+        });
+        return { haravanVariantId };
+      } catch (error) {
+        if (attempt >= MAX_SAVE_ATTEMPTS) {
+          throw new Error(
+            // No per-record ids in the message: Sentry groups by it.
+            `Haravan variant saved but NocoDB update failed: ${responseDetail(error)}`,
+            { cause: error }
+          );
+        }
+      }
     }
-
-    if (!haravanVariantId) {
-      throw new Error("Failed to create or update variant on Haravan");
-    }
-
-    await nocoClient.updateRecords(tableId, {
-      id: recordId,
-      barcode,
-      haravan_product_id: Number(haravanProductId),
-      haravan_variant_id: Number(haravanVariantId),
-      sku,
-      note: "tạo thành công"
-    });
-
-    return { haravanVariantId };
   }
+}
+
+const MAX_SAVE_ATTEMPTS = 3;
+
+async function pushVariant(haravanApi, productId, variantId, variantData) {
+  try {
+    if (variantId) {
+      await haravanApi.productVariant.updateVariant(variantId, variantData);
+      return variantId;
+    }
+    const created = await haravanApi.productVariant.createVariant(
+      productId,
+      variantData
+    );
+    if (!created?.variant?.id) {
+      throw new Error("Haravan returned no variant id");
+    }
+    return created.variant.id;
+  } catch (error) {
+    if (!error.response) throw error;
+    const action = variantId ? "updating variant" : "creating variant";
+    throw new Error(
+      `Haravan ${error.response.status} ${action}: ${responseDetail(error)}`,
+      { cause: error }
+    );
+  }
+}
+
+function responseDetail(error) {
+  const body = error.response?.data;
+  if (body == null) return error.message;
+  return JSON.stringify(body?.errors ?? body).slice(0, 300);
 }
 
 function formatNumber(value, length) {
