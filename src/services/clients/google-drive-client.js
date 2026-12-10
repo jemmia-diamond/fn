@@ -126,6 +126,20 @@ export default class GoogleDriveClient {
   }
 
   /**
+   * Get a file's metadata
+   * @param {string} fileId
+   * @returns {Promise<{id: string, name: string, mimeType: string, size?: string}>}
+   */
+  async getFile(fileId) {
+    const token = await this.#getAccessToken();
+    const response = await axios.get(`${DRIVE_API_BASE}/files/${fileId}`, {
+      params: { fields: "id, name, mimeType, size", supportsAllDrives: true },
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    return response.data;
+  }
+
+  /**
    * Get a file's webContentLink for direct download
    * @param {string} fileId
    * @returns {Promise<string|null>}
