@@ -52,8 +52,7 @@ function buildBaseQueryV2(jsonParams) {
         'qty_available', v.qty_available,
         'qty_onhand', v.qty_onhand,
         'diamonds', COALESCE(v.diamonds::jsonb, '[]'::jsonb),
-        'images', COALESCE(v.images, ARRAY[]::text[]),
-        'videos', COALESCE(v.videos, ARRAY[]::text[])
+        'images', COALESCE(v.images, ARRAY[]::text[])
       )
     `;
 
@@ -78,8 +77,7 @@ function buildBaseQueryV2(jsonParams) {
         'price_compare_at', CAST(v.price_compare_at AS DECIMAL),
         'qty_available', v.qty_available,
         'qty_onhand', v.qty_onhand,
-        'images', COALESCE(v.images, ARRAY[]::text[]),
-        'videos', COALESCE(v.videos, ARRAY[]::text[])
+        'images', COALESCE(v.images, ARRAY[]::text[])
       )
     `;
 
@@ -289,8 +287,7 @@ export function buildQuerySingleV2(params = {}) {
         'qty_available', v.qty_available,
         'qty_onhand', v.qty_onhand,
         'diamonds', COALESCE(v.diamonds::jsonb, '[]'::jsonb),
-        'images', COALESCE(v.images, ARRAY[]::text[]),
-        'videos', COALESCE(v.videos, ARRAY[]::text[])
+        'images', COALESCE(v.images, ARRAY[]::text[])
       )
     `;
 
@@ -317,8 +314,7 @@ export function buildQuerySingleV2(params = {}) {
         'estimated_gold_weight', v.estimated_gold_weight,
         'qty_available', v.qty_available,
         'qty_onhand', v.qty_onhand,
-        'images', COALESCE(v.images, ARRAY[]::text[]),
-        'videos', COALESCE(v.videos, ARRAY[]::text[])
+        'images', COALESCE(v.images, ARRAY[]::text[])
       )
     `;
 
