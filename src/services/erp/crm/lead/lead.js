@@ -236,7 +236,9 @@ export default class LeadService {
       const lead_owner = this.defaultLeadOwner;
       if (!source) return;
 
+      let isNewLead = false;
       const dataBuilder = async () => {
+        isNewLead = true;
         const location = data.raw_data.location;
         const provinces = await this.frappeClient.getList("Province", {
           filters: [["province_name", "LIKE", `%${location}%`]]
@@ -329,11 +331,30 @@ export default class LeadService {
       const lead = await this.getOrCreateLead(phone, dataBuilder);
       if (lead) {
         await contactService.processWebsiteContact(data, lead, source);
+        // An existing lead is not rebuilt, so a promotion booking (e.g. the product page voucher)
+        // would otherwise leave no trace on it: add it to the lead's timeline and notify the owner.
+        if (!isNewLead && data.raw_data.promotion_id) {
+          await this.commentPromotionBooking(lead, data.raw_data);
+        }
       }
     } catch (e) {
       Sentry.captureException(e);
       return;
     }
+  }
+
+  async commentPromotionBooking(lead, rawData) {
+    const escape = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" })[c]);
+    const lines = [`Website: ${escape(rawData.note || rawData.message || rawData.promotion_id)}`];
+    if (rawData.name) lines.push(`Tên khách nhập: ${escape(rawData.name)}`);
+    if (rawData.demand) lines.push(`Sản phẩm quan tâm: ${escape(rawData.demand)}`);
+    if (rawData.location) lines.push(`Tỉnh/Thành phố: ${escape(rawData.location)}`);
+    await this.frappeClient.createComment({
+      referenceDoctype: this.doctype,
+      referenceName: lead.name,
+      content: lines.join("<br>"),
+      mentionPerson: lead.lead_owner || ""
+    });
   }
 
   async processCallLogLead(data) {
