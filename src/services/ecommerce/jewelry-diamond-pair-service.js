@@ -152,8 +152,26 @@ export default class JewelryDiamondPairService {
             updated_at: new Date()
           }
         }),
-        this.db.jewelryDiamondPairing.create({
-          data: {
+        // Upsert, not create: the unique key is the 4 ids (not is_active), and
+        // the replacement selection only excludes *active* pairs — so the chosen
+        // diamond may have been paired with this jewelry before and deactivated.
+        // Reactivate that row instead of hitting the unique constraint (P2002),
+        // which would roll back the whole transaction and skip the replacement.
+        this.db.jewelryDiamondPairing.upsert({
+          where: {
+            haravan_product_id_haravan_variant_id_haravan_diamond_product_id_haravan_diamond_variant_id:
+              {
+                haravan_product_id: oldPair.haravan_product_id,
+                haravan_variant_id: oldPair.haravan_variant_id,
+                haravan_diamond_product_id: Number(
+                  newDiamond.new_diamond_product_id
+                ),
+                haravan_diamond_variant_id: Number(
+                  newDiamond.new_diamond_variant_id
+                )
+              }
+          },
+          create: {
             haravan_product_id: oldPair.haravan_product_id,
             haravan_variant_id: oldPair.haravan_variant_id,
             haravan_diamond_product_id: Number(
@@ -163,6 +181,10 @@ export default class JewelryDiamondPairService {
               newDiamond.new_diamond_variant_id
             ),
             is_active: true
+          },
+          update: {
+            is_active: true,
+            updated_at: new Date()
           }
         })
       ]);
