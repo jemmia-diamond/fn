@@ -34,11 +34,13 @@ function formatNumber(value, length) {
   return String(value).padStart(length, "0");
 }
 
+// NocoDB `like` matches anywhere in the value and no longer honours a trailing
+// `%` ("X%" now returns nothing), so match the plain value and keep prefixes here.
 async function generateBarcode(nocoClient, prefix, length = 10) {
   const records = await nocoClient.listRecords(
     NOCODB_TABLES.SUPPLY.MOISSANITE,
     {
-      where: `(barcode,like,${prefix}%)`,
+      where: `(barcode,like,${prefix})`,
       sort: "-barcode",
       limit: 100
     }
@@ -46,7 +48,9 @@ async function generateBarcode(nocoClient, prefix, length = 10) {
 
   const maxBarcode =
     records.list
-      ?.filter((v) => v.barcode && v.barcode.length === length)
+      ?.filter(
+        (v) => v.barcode?.startsWith(prefix) && v.barcode.length === length
+      )
       ?.map((v) => v.barcode)?.[0] || null;
 
   if (!maxBarcode) {

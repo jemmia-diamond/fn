@@ -25,14 +25,18 @@ export default class MoissaniteSerialsController {
 
     const nocoClient = new NocoDBClient(ctx.env);
 
+    // NocoDB `like` matches anywhere in the value and no longer honours a trailing `%`
+    // ("X%" now returns nothing), so match the plain value and keep prefix matches here.
     const response = await nocoClient.listRecords(tableId, {
-      where: `(final_encoded_rfid,like,${encodedBarcode}%)`,
+      where: `(final_encoded_rfid,like,${encodedBarcode})`,
       sort: "-final_encoded_rfid",
-      limit: 1
+      fields: "final_encoded_rfid",
+      limit: 100
     });
 
-    const records = response.list || [];
-    const maxRfid = records[0]?.final_encoded_rfid;
+    const maxRfid = (response.list || [])
+      .map((r) => r.final_encoded_rfid)
+      .find((rfid) => rfid?.startsWith(encodedBarcode));
     let newRfid;
     if (maxRfid) {
       const extension = maxRfid.replace(encodedBarcode, "");

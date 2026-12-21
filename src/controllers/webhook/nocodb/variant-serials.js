@@ -30,14 +30,18 @@ export default class VariantSerialsController {
       .join("");
     const encodedBarcode = hexPrefix + barcode.substring(2);
 
+    // NocoDB `like` matches anywhere in the value and no longer honours a trailing `%`
+    // ("X%" now returns nothing), so match the plain value and keep prefix matches here.
     const response = await nocoClient.listRecords(tableId, {
-      where: `(final_encoded_barcode,like,${encodedBarcode}%)`,
+      where: `(final_encoded_barcode,like,${encodedBarcode})`,
       sort: "-final_encoded_barcode",
-      limit: 1
+      fields: "final_encoded_barcode",
+      limit: 100
     });
 
-    const records = response.list || [];
-    const maxRfid = records[0]?.final_encoded_barcode;
+    const maxRfid = (response.list || [])
+      .map((r) => r.final_encoded_barcode)
+      .find((rfid) => rfid?.startsWith(encodedBarcode));
     let newRfid;
     if (maxRfid) {
       const extension = maxRfid.replace(encodedBarcode, "");
