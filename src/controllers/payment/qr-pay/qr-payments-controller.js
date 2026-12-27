@@ -25,6 +25,41 @@ export default class QRPaymentsController {
     };
   }
 
+  // Maps CreateQRService validation error codes to HTTP statuses. These are
+  // expected, caller-actionable rejections (not server faults), so they are
+  // returned with their error_code/error_msg and are NOT reported to Sentry.
+  static _parseValidationError(error) {
+    const { CreateQRService } = PaymentService;
+    const statusByCode = {
+      [CreateQRService.MISSING_REQUEST_BODY]: 400,
+      [CreateQRService.MISSING_FIELD]: 400,
+      [CreateQRService.PRICE_OVER_LIMIT]: 422,
+      [CreateQRService.NOT_FOUND]: 404
+    };
+
+    if (typeof error?.message !== "string") {
+      return null;
+    }
+
+    let parsed;
+    try {
+      parsed = JSON.parse(error.message);
+    } catch {
+      return null;
+    }
+
+    const status = statusByCode[parsed?.error_code];
+    if (!status) {
+      return null;
+    }
+
+    return {
+      error_code: parsed.error_code,
+      error_msg: parsed.error_msg,
+      status
+    };
+  }
+
   static async create(c) {
     try {
       const body = await c.req.json();
@@ -41,6 +76,17 @@ export default class QRPaymentsController {
         return c.json({ error: "Failed to create QR" }, 500);
       }
     } catch (error) {
+      const validationError = QRPaymentsController._parseValidationError(error);
+      if (validationError) {
+        return c.json(
+          {
+            error_code: validationError.error_code,
+            error_msg: validationError.error_msg
+          },
+          validationError.status
+        );
+      }
+
       Sentry.captureException(error);
       return c.json({ error: "An unexpected error occurred" }, 500);
     }
