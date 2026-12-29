@@ -10,6 +10,7 @@ import { DebounceDurableObject } from "src/durable-objects";
 
 import errorTracker from "middlewares/error-tracker";
 import errorHandler from "middlewares/error-handler";
+import publicApiGuard from "middlewares/public-api-guard";
 
 import CorsService from "services/cors-service";
 import queueHandler from "services/queue-handler";
@@ -29,6 +30,9 @@ app.use("*", errorHandler);
 // Apply CORS to routes using the service
 api.use("*", CorsService.createCorsConfig());
 publicApi.use("*", CorsService.createCorsConfig());
+
+// noindex + capped stock counts on every public API response
+publicApi.use("*", publicApiGuard);
 
 // Authentication
 api.use(

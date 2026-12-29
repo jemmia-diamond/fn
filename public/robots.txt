@@ -1,2 +1,10 @@
+# Googlebot needs the public product APIs to render jemmia.vn category and
+# product pages (products are loaded by JavaScript). The JSON responses carry
+# X-Robots-Tag: noindex, so they are read but never listed in search.
 User-agent: *
+Allow: /public-api/ecommerce/v2/products/jewelries
+Allow: /public-api/ecommerce/products/wedding_rings
+Allow: /public-api/ecommerce/products/diamonds
+Allow: /public-api/ecommerce/search
+Disallow: /public-api/ecommerce/website-forms
 Disallow: /
