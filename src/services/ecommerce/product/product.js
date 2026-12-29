@@ -1,3 +1,5 @@
+import { Prisma } from "@prisma-cli";
+
 import Database from "services/database";
 import { retryQuery } from "services/utils/retry-utils";
 
@@ -12,6 +14,11 @@ import {
   buildWeddingRingsQuery,
   filterWeddingRingVariants
 } from "services/ecommerce/product/utils/wedding-ring";
+import {
+  allWordsMatchSql,
+  foldSql,
+  toSearchWords
+} from "services/ecommerce/product/utils/search";
 import { API_CONFIG } from "src/controllers/ecommerce/constant";
 
 export default class ProductService {
@@ -20,11 +27,11 @@ export default class ProductService {
   }
 
   async searchJewelry(searchKey, limit, page, options = {}) {
-    if (!searchKey || typeof searchKey !== "string") {
+    // Accent- and word-order-insensitive: "nhan cuoi" matches the accented title.
+    const words = toSearchWords(searchKey);
+    if (!words.length) {
       return [];
     }
-    const lowerSearchKey = searchKey.toLowerCase();
-    const likePattern = `%${lowerSearchKey}%`;
     const offset = (page - 1) * limit;
 
     const priceField = buildJewelryPriceSql();
@@ -62,7 +69,25 @@ export default class ProductService {
           HAVING COUNT(*) > 0
         ) var ON TRUE
 
-      WHERE lower(concat(p.title, p.design_code, p.haravan_product_type)) LIKE ${likePattern}
+        -- Searchable text: names, code, type, category and collection titles
+        -- (e.g. the engagement-ring and Lotus collections), folded to plain ASCII.
+        CROSS JOIN LATERAL (
+          SELECT ${foldSql(Prisma.sql`concat_ws(
+            ' ',
+            p.title,
+            p.ecom_title,
+            p.design_code,
+            p.haravan_product_type,
+            p.category,
+            p.primary_collection,
+            (
+              SELECT string_agg(elem->>'title', ' ')
+              FROM jsonb_array_elements(COALESCE(p.collections, '[]'::jsonb)) AS elem
+            )
+          )`)} AS text
+        ) search
+
+      WHERE ${allWordsMatchSql(Prisma.sql`search.text`, words)}
         AND (
           p.haravan_product_type <> 'Nhẫn Cưới'
           OR p.wedding_ring_id IN (SELECT id FROM marts_ecom.fct_ecom_wedding_rings)
